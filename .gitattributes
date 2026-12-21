@@ -1,0 +1,8 @@
+"Location&force data/**" -text whitespace=cr-at-eol
+"Process video/**" -text
+*.patch text eol=lf whitespace=-trailing-space
+*.py text eol=lf
+*.ps1 text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+LICENSE text eol=lf

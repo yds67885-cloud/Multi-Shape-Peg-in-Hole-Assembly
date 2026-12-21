@@ -1,0 +1,90 @@
+diff --git a/franka-interface/include/franka-interface/trajectory_generator/pass_through_cartesian_velocity_trajectory_generator.h b/franka-interface/include/franka-interface/trajectory_generator/pass_through_cartesian_velocity_trajectory_generator.h
+index 8135c91..990a0c2 100644
+--- a/franka-interface/include/franka-interface/trajectory_generator/pass_through_cartesian_velocity_trajectory_generator.h
++++ b/franka-interface/include/franka-interface/trajectory_generator/pass_through_cartesian_velocity_trajectory_generator.h
+@@ -1,18 +1,23 @@
+ #ifndef FRANKA_INTERFACE_TRAJECTORY_GENERATOR_PASS_THROUGH_CARTESIAN_VELOCITY_TRAJECTORY_GENERATOR_H_
+ #define FRANKA_INTERFACE_TRAJECTORY_GENERATOR_PASS_THROUGH_CARTESIAN_VELOCITY_TRAJECTORY_GENERATOR_H_
+ 
++#include <array>
++
+ #include "franka-interface/trajectory_generator/cartesian_velocity_trajectory_generator.h"
+ 
+ class PassThroughCartesianVelocityTrajectoryGenerator : public CartesianVelocityTrajectoryGenerator {
+  public:
+   using CartesianVelocityTrajectoryGenerator::CartesianVelocityTrajectoryGenerator;
+ 
+-  void get_next_step(const franka::RobotState &robot_state) {};
++  void get_next_step(const franka::RobotState &robot_state) override;
+ 
+   void parse_sensor_data(const franka::RobotState &robot_state) override;
+ 
+  private:
+   CartesianVelocitySensorMessage cartesian_velocity_sensor_msg_;
++  std::array<double, 6> requested_velocity_{};
++  std::array<double, 6> shaped_acceleration_{};
++  double last_valid_command_time_ = -1.0;
+ 
+ };
+ 
+diff --git a/franka-interface/src/trajectory_generator/pass_through_cartesian_velocity_trajectory_generator.cpp b/franka-interface/src/trajectory_generator/pass_through_cartesian_velocity_trajectory_generator.cpp
+index 355ca98..363fce8 100644
+--- a/franka-interface/src/trajectory_generator/pass_through_cartesian_velocity_trajectory_generator.cpp
++++ b/franka-interface/src/trajectory_generator/pass_through_cartesian_velocity_trajectory_generator.cpp
+@@ -5,13 +5,51 @@
+ #include "franka-interface/trajectory_generator/pass_through_cartesian_velocity_trajectory_generator.h"
+ 
+ #include <cmath>
++#include <franka/rate_limiting.h>
+ 
+ void PassThroughCartesianVelocityTrajectoryGenerator::parse_sensor_data(const franka::RobotState &robot_state) {
+   SensorDataManagerReadStatus sensor_msg_status = sensor_data_manager_->readTrajectoryGeneratorSensorMessage(cartesian_velocity_sensor_msg_);
+-  if (sensor_msg_status == SensorDataManagerReadStatus::SUCCESS) {
+-    for (int i = 0; i < 6; i++) {
+-      desired_cartesian_velocities_[i] = cartesian_velocity_sensor_msg_.cartesian_velocities(i);
++  const double now = robot_state.time.toSec();
++  if (sensor_msg_status == SensorDataManagerReadStatus::SUCCESS &&
++      cartesian_velocity_sensor_msg_.cartesian_velocities_size() == 6) {
++    bool valid = true;
++    for (int i = 0; i < 6; ++i) {
++      valid = valid && std::isfinite(cartesian_velocity_sensor_msg_.cartesian_velocities(i));
+     }
++    if (valid) {
++      for (int i = 0; i < 6; ++i) {
++        requested_velocity_[i] = cartesian_velocity_sensor_msg_.cartesian_velocities(i);
++      }
++      last_valid_command_time_ = now;
++    }
++  }
++}
++ 
++void PassThroughCartesianVelocityTrajectoryGenerator::get_next_step(const franka::RobotState &robot_state) {
++  const double now = robot_state.time.toSec();
++  constexpr double kCommandTimeoutSeconds = 0.15;
++  const bool fresh = last_valid_command_time_ >= 0.0 && now >= last_valid_command_time_ &&
++                     now - last_valid_command_time_ < kCommandTimeoutSeconds;
++  const auto previous = desired_cartesian_velocities_;
++  const auto target = fresh ? requested_velocity_ : std::array<double, 6>{};
++  // The FB-TA insertion skill opts into a separate response profile using
++  // its explicit angular acceleration request. All legacy/search callers
++  // continue to use the existing conservative constants. Linear limits,
++  // angular speed cap, timeout and stale-command braking remain unchanged.
++  constexpr double kFbtaAngularAcceleration = 0.045;
++  bool fbta_profile = true;
++  for (int i = 3; i < 6; ++i) {
++    fbta_profile = fbta_profile &&
++        std::isfinite(cartesian_accelerations_[i]) &&
++        std::abs(cartesian_accelerations_[i] - kFbtaAngularAcceleration) < 1e-6;
++  }
++  const double angular_acceleration = fbta_profile ? kFbtaAngularAcceleration : 0.015;
++  const double angular_jerk = fbta_profile ? 0.45 : 0.15;
++  desired_cartesian_velocities_ = franka::limitRate(
++      0.002, fresh ? 0.008 : 0.025, fresh ? 0.08 : 0.5,
++      0.035, fresh ? angular_acceleration : 0.08, fresh ? angular_jerk : 0.8,
++      target, previous, shaped_acceleration_);
++  for (size_t i = 0; i < shaped_acceleration_.size(); ++i) {
++    shaped_acceleration_[i] = (desired_cartesian_velocities_[i] - previous[i]) / 0.001;
+   }
+ }
+-  
+\ No newline at end of file

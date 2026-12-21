@@ -1,0 +1,59 @@
+{
+  "xyz_m": [
+    0.5908201337517335,
+    0.04863308329542057,
+    0.04988832565440606
+  ],
+  "offsets_mm": [
+    [
+      -15,
+      15
+    ],
+    [
+      0,
+      15
+    ],
+    [
+      15,
+      15
+    ],
+    [
+      15,
+      0
+    ],
+    [
+      15,
+      -15
+    ],
+    [
+      0,
+      -15
+    ],
+    [
+      -15,
+      -15
+    ],
+    [
+      -15,
+      0
+    ]
+  ],
+  "reference_source": "operator-positioned hover above relocated hole; actual pose read after Franka interface recovery, visually confirmed peg clear",
+  "fixture_reference": "hole_relocated_manual_mask.png",
+  "delta_from_previous_center_mm": [
+    2.0561004373456093,
+    22.027200401364507,
+    0.0
+  ],
+  "calibrated_candidate_xyz_m": [
+    0.5931760415957763,
+    0.041710141172980095,
+    0.05171405547572061
+  ],
+  "reviewed_airborne_start_m": [
+    0.5908201337517335,
+    0.04863308329542057,
+    0.04988832565440606
+  ],
+  "fixture_reference_image": "hole_relocated_20261210_062501_3072p.png"
+}
