@@ -1,8 +1,8 @@
-# A Dual-Channel Visual–Force Framework for Multi-Shape Peg-in-Hole Assembly
+# Multi-Shape Peg-in-Hole Assembly
 
 - [Location and force data](Location%26force%20data/) contains the six supplied experiment CSV files.
 - [Process video](Process%20video/Wave%20hole.mp4) shows the wave-shaped peg experiment.
-- [Code](Code/) contains the vision, force acquisition, control, and logging code used for the final Franka wave-shaped experiment, plus offline checks and its robot-side velocity update.
+- [Code](Code/) contains the vision, force acquisition, control, and logging code used for the final Franka experiment, plus offline checks and its robot-side velocity update.
 
 The CSV files and video are the supplied release files. The wave-shaped video shows point 7, the run with a deliberately offset initial local Rz and a lifted fine-rotation scan. The code is the recorded experiment implementation. Network addresses, the SSH account, and the local Python interpreter are configured at deployment.
 
